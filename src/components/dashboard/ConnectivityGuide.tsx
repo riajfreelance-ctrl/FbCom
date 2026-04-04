@@ -6,7 +6,6 @@ import {
   ChevronRight, 
   ChevronLeft, 
   Copy, 
-  ExternalLink, 
   Check, 
   Globe, 
   Zap,
@@ -45,8 +44,8 @@ export function ConnectivityGuide({ onClose }: ConnectivityGuideProps) {
         <div className="space-y-6">
           <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest leading-relaxed">
             1. Visit the <a href="https://developers.facebook.com" target="_blank" rel="noopener noreferrer" className="text-[#4b205d] underline">Meta Developer Portal</a>.<br/>
-            2. Click <span className="text-slate-900">"My Apps"</span> {"->"} <span className="text-slate-900">"Create App"</span>.<br/>
-            3. Select <span className="text-slate-900">"Other"</span> then <span className="text-slate-900">"Business"</span> type.<br/>
+            2. Click <span className="text-slate-900">&quot;My Apps&quot;</span> -&gt; <span className="text-slate-900">&quot;Create App&quot;</span>.<br/>
+            3. Select <span className="text-slate-900">&quot;Other&quot;</span> then <span className="text-slate-900">&quot;Business&quot;</span> type.<br/>
             4. Provide an app name and choose your Business Account.
           </p>
           <div className="p-6 rounded-[2rem] bg-[#4b205d]/5 border border-[#4b205d]/10 flex items-center gap-4">
@@ -123,8 +122,8 @@ export function ConnectivityGuide({ onClose }: ConnectivityGuideProps) {
       content: (
         <div className="space-y-6">
           <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest leading-relaxed">
-            1. In Meta App, go to <span className="text-slate-900">App Settings</span> {"->"} <span className="text-slate-900">Messenger</span> {"->"} <span className="text-slate-900">Settings</span>.<br/>
-            2. Connect your Page and hit <span className="text-slate-900">"Generate Token"</span>.<br/>
+            1. In Meta App, go to <span className="text-slate-900">App Settings</span> -&gt; <span className="text-slate-900">Messenger</span> -&gt; <span className="text-slate-900">Settings</span>.<br/>
+            2. Connect your Page and hit <span className="text-slate-900">&quot;Generate Token&quot;</span>.<br/>
             3. Copy the <span className="text-[#4b205d] italic">Page ID</span> and <span className="text-[#4b205d] italic">Access Token</span>.<br/>
             4. Paste them into our **Uplink Registry** form below.
           </p>
@@ -243,7 +242,7 @@ export function ConnectivityGuide({ onClose }: ConnectivityGuideProps) {
   );
 }
 
-function InteractiveButton({ children, className, ...props }: any) {
+function InteractiveButton({ children, className, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button 
       className={cn(

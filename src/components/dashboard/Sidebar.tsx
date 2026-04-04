@@ -8,23 +8,16 @@ import {
   Settings, 
   LogOut,
   BrainCircuit,
-  Zap,
   Activity,
-  ShieldCheck,
-  ChevronRight,
-  Menu,
-  X,
-  User,
-  Fingerprint
+  User
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { auth, db } from "@/lib/firebase/config";
-import { signOut, onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { FIRESTORE_SCHEMA } from "@/lib/firebase/schema";
+import { auth } from "@/lib/firebase/config";
+import { signOut, onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 
 const navItems = [
   { name: "Executive Hub", href: "/dashboard", icon: LayoutDashboard, tag: "LIVE" },
@@ -35,7 +28,7 @@ const navItems = [
 
 export const Sidebar = () => {
   const pathname = usePathname();
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<FirebaseUser | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -178,7 +171,7 @@ export const Sidebar = () => {
           <div className="flex items-center gap-4 px-2 py-3 rounded-2xl hover:bg-white/5 transition-all cursor-pointer group/user">
              <div className="w-10 h-10 shrink-0 rounded-2xl bg-white/10 flex items-center justify-center relative overflow-hidden">
                 {user?.photoURL ? (
-                   <img src={user.photoURL} alt="User" className="w-full h-full object-cover" />
+                   <Image src={user.photoURL} alt="User" width={40} height={40} className="w-full h-full object-cover" />
                 ) : (
                    <User className="w-5 h-5 text-white/40" />
                 )}

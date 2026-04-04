@@ -22,7 +22,6 @@ import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { FIRESTORE_SCHEMA } from "@/lib/firebase/schema";
 import { motion, AnimatePresence } from "framer-motion";
 import { InteractiveButton } from "@/components/InteractiveButton";
-import { cn } from "@/lib/utils";
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -57,8 +56,9 @@ export default function AuthPage() {
         
         window.location.href = "/dashboard";
       }
-    } catch (err: any) {
-      setError(err?.message || "Authentication failed. Please check your credentials.");
+    } catch (err: unknown) {
+      const error = err as Error;
+      setError(error?.message || "Authentication failed. Please check your credentials.");
     } finally {
       setLoading(false);
     }

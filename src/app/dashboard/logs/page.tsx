@@ -11,22 +11,12 @@ import {
   Ban, 
   MessageSquare, 
   ExternalLink,
-  Code2,
-  Calendar,
-  User,
-  Activity,
-  RefreshCcw,
   ShieldAlert,
-  Zap,
-  Globe,
   Database,
-  ArrowUpRight,
   Terminal,
   Search,
   ActivitySquare,
   Bot,
-  Layers,
-  Cpu,
   Fingerprint,
   Radio
 } from "lucide-react";
@@ -35,28 +25,40 @@ import {
   collection, 
   query, 
   where, 
-  getDocs, 
   orderBy, 
   limit,
-  onSnapshot 
+  onSnapshot,
+  Timestamp
 } from "firebase/firestore";
 import { FIRESTORE_SCHEMA } from "@/lib/firebase/schema";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, User } from "firebase/auth";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { InteractiveButton } from "@/components/InteractiveButton";
 
+interface LogEntry {
+  id: string;
+  original_comment?: string;
+  status: string;
+  executed_at?: Timestamp; // Firestore Timestamp
+  public_message?: string;
+  dm_message?: string;
+  sender_id?: string;
+  comment_id?: string;
+  post_id?: string;
+}
+
 export default function AuditLogsPage() {
-  const [user, setUser] = useState<any>(null);
-  const [logs, setLogs] = useState<any[]>([]);
+  const [user, setUser] = useState<User | null>(null);
+  const [logs, setLogs] = useState<LogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
   useEffect(() => {
     if (!auth) return;
-    const unsubscribe = onAuthStateChanged(auth, (currentUser: any) => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       if (!currentUser) setLoading(false);
     });
@@ -74,7 +76,7 @@ export default function AuditLogsPage() {
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const docs = snapshot.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
+      const docs = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as LogEntry));
       setLogs(docs);
       setLoading(false);
     });
@@ -228,13 +230,13 @@ export default function AuditLogsPage() {
                                      <div className="p-4 rounded-2xl bg-white border border-slate-100 shadow-xl text-[#4b205d]/30 group-hover:shadow-[#4b205d]/5 group-hover:scale-95 transition-all">
                                         <MessageSquare className="w-4 h-4" />
                                      </div>
-                                     <p className="text-[12px] text-slate-600 line-clamp-1 italic font-black uppercase tracking-tight text-slate-700">"{log.original_comment}"</p>
+                                     <p className="text-[12px] text-slate-600 line-clamp-1 italic font-black uppercase tracking-tight text-slate-700">&quot;{log.original_comment}&quot;</p>
                                   </div>
                                </td>
                                <td className="px-12 py-10">
                                   <div className="flex items-center gap-4 opacity-40 group-hover:opacity-100 transition-opacity translate-x-2">
                                      <div className="w-1.5 h-1.5 rounded-full bg-[#4b205d]/50" />
-                                     <p className="text-[11px] text-slate-500 line-clamp-1 italic font-bold">"{log.public_message || log.dm_message || 'Automated Node Sync'}"</p>
+                                     <p className="text-[11px] text-slate-500 line-clamp-1 italic font-bold">&quot;{log.public_message || log.dm_message || 'Automated Node Sync'}&quot;</p>
                                   </div>
                                </td>
                                <td className="px-12 py-10">

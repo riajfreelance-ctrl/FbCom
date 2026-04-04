@@ -1,27 +1,23 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { 
   Zap, 
   Brain, 
-  MessageSquare, 
   ArrowRight, 
   ShieldCheck, 
   Globe, 
-  CheckCircle2, 
   Layers,
   Activity,
   Bot,
   BrainCircuit,
   Cpu,
   Fingerprint,
-  Sparkles,
   Command,
   ChevronDown
 } from "lucide-react";
 import Link from "next/link";
 import { motion, useScroll, useTransform } from "framer-motion";
-import { cn } from "@/lib/utils";
 import { InteractiveButton } from "@/components/InteractiveButton";
 
 export default function LandingPage() {
@@ -153,7 +149,7 @@ export default function LandingPage() {
         >
            <span className="text-[8px] font-black uppercase tracking-[0.8em] text-[#4b205d]">Initialize_Descent</span>
            <ChevronDown className="w-4 h-4 text-[#4b205d]" />
-        </motion.div> section
+        </motion.div>
       </section>
 
       {/* Feature Architecture */}

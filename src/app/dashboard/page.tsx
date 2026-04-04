@@ -2,54 +2,45 @@
 
 import React, { useState, useEffect } from "react";
 import { 
-  Zap, 
-  Brain, 
-  History, 
-  TrendingUp, 
   MessageSquare, 
-  CheckCircle2, 
   ArrowUpRight,
   Plus,
-  Activity,
-  ChevronRight,
-  Sparkles,
-  Search,
   Globe,
-  Settings,
-  ShieldCheck,
-  ChevronDown,
-  X,
   Bot,
   BrainCircuit,
-  ActivitySquare,
-  Cpu,
   Fingerprint,
   Layers,
   Database
 } from "lucide-react";
+import Image from "next/image";
 import { auth, db } from "@/lib/firebase/config";
-import { collection, query, where, getDocs, limit, orderBy } from "firebase/firestore";
+import { collection, query, where, getDocs, limit, orderBy, Timestamp } from "firebase/firestore";
 import { FIRESTORE_SCHEMA } from "@/lib/firebase/schema";
 import { onAuthStateChanged } from "firebase/auth";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { InteractiveButton } from "@/components/InteractiveButton";
 
+interface DashboardLog {
+  id: string;
+  original_comment?: string;
+  status?: string;
+  executed_at?: Timestamp;
+}
+
 export default function DashboardOverview() {
-  const [user, setUser] = useState<any>(null);
   const [stats, setStats] = useState({
     totalReplies: 0,
     activeRules: 0,
     successRate: 0, 
   });
-  const [recentLogs, setRecentLogs] = useState<any[]>([]);
+  const [recentLogs, setRecentLogs] = useState<DashboardLog[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!auth || !db) return;
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser: any) => {
-      setUser(currentUser);
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser && db) {
         try {
           const rulesSnapshot = await getDocs(query(
@@ -79,7 +70,7 @@ export default function DashboardOverview() {
             successRate: totalLogs > 0 ? Math.round((successCount / totalLogs) * 100) : 0,
           });
 
-          setRecentLogs(logsSnapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+          setRecentLogs(logsSnapshot.docs.map(d => ({ id: d.id, ...d.data() } as DashboardLog)));
         } catch (error) {
           console.error("Dashboard Stats Fetch Error:", error);
         }
@@ -97,7 +88,7 @@ export default function DashboardOverview() {
   const itemVariants = {
     hidden: { y: 20, opacity: 0 },
     visible: { y: 0, opacity: 1, transition: { type: "spring", stiffness: 300, damping: 24 } }
-  };
+  } as const;
 
   if (loading) return (
     <div className="flex h-[50vh] flex-col items-center justify-center gap-6">
@@ -224,7 +215,7 @@ export default function DashboardOverview() {
                  {[1, 2, 3, 4].map((i) => (
                     <div key={i} className="flex flex-col items-center gap-3 group/member">
                        <div className="w-14 h-14 rounded-2xl border-2 border-white shadow-2xl bg-slate-50 overflow-hidden ring-4 ring-slate-50 ring-offset-2 transition-all group-hover/member:ring-[#4b205d]/10">
-                          <img src={`https://i.pravatar.cc/100?img=${i+20}`} alt="Operator" className="w-full h-full object-cover grayscale group-hover/member:grayscale-0 transition-all duration-700" />
+                          <Image src={`https://i.pravatar.cc/100?img=${i+20}`} alt="Operator" width={56} height={56} className="w-full h-full object-cover grayscale group-hover/member:grayscale-0 transition-all duration-700" />
                        </div>
                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest italic group-hover/member:text-[#4b205d] transition-colors">Active</span>
                     </div>
@@ -276,14 +267,14 @@ export default function DashboardOverview() {
          </div>
 
          <div className="space-y-8 relative z-10">
-            {recentLogs.map((log, idx) => (
+            {recentLogs.map((log) => (
                <div key={log.id} className="flex flex-col md:flex-row md:items-center justify-between p-8 rounded-[3rem] bg-slate-50 transition-all border border-transparent hover:border-[#4b205d]/10 hover:bg-white hover:shadow-2xl group/log cursor-default">
                   <div className="flex items-center gap-8">
                      <div className="w-16 h-16 rounded-[2rem] bg-white flex items-center justify-center text-[#4b205d] shadow-xl group-hover/log:scale-90 transition-transform ring-1 ring-slate-100">
                         <MessageSquare className="w-6 h-6" />
                      </div>
                      <div className="space-y-2">
-                        <p className="text-sm font-bold text-slate-900 group-hover/log:text-[#4b205d] transition-colors line-clamp-1 italic">"{log.original_comment}"</p>
+                        <p className="text-sm font-bold text-slate-900 group-hover/log:text-[#4b205d] transition-colors line-clamp-1 italic">&quot;{log.original_comment}&quot;</p>
                         <div className="flex items-center gap-4">
                            <span className={cn(
                               "text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-full border shadow-sm",

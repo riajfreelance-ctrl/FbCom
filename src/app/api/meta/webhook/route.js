@@ -65,7 +65,6 @@ async function processWebhookBackgroundTask(payload) {
 
     // --- INTEGRATION: ENGINE LAYER 2/3 ---
     const { 
-      validatePayload, 
       checkTokenValidity, 
       generateReply, 
       executeMetaReplies, 

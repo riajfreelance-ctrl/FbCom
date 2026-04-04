@@ -2,30 +2,18 @@
 
 import React, { useState, useEffect } from "react";
 import { 
-  Plus, 
   Trash2, 
   Brain, 
-  Save, 
   RefreshCcw, 
   ShieldAlert, 
-  CheckCircle2,
   Globe,
-  LayoutGrid,
   FileText,
-  MessageSquarePlus,
   ChevronRight,
   Database,
   Search,
-  Terminal,
-  Layers,
-  MessageSquare,
-  Sparkles,
-  Zap,
-  Bot,
-  BrainCircuit,
-  Activity,
   Fingerprint,
-  Cpu
+  Cpu,
+  Zap
 } from "lucide-react";
 import { auth, db } from "@/lib/firebase/config";
 import { 
@@ -36,31 +24,46 @@ import {
   deleteDoc, 
   doc, 
   serverTimestamp,
-  onSnapshot 
+  onSnapshot,
+  Timestamp
 } from "firebase/firestore";
 import { FIRESTORE_SCHEMA } from "@/lib/firebase/schema";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, User } from "firebase/auth";
 import { motion, AnimatePresence } from "framer-motion";
 import { InteractiveButton } from "@/components/InteractiveButton";
 import { cn } from "@/lib/utils";
 
+interface AutomationRule {
+  id: string;
+  keywords: string[];
+  public_reply: string;
+  private_reply: string;
+  post_id?: string | null;
+  createdAt?: Timestamp;
+}
+
+interface MetaPost {
+  id: string;
+  message?: string;
+}
+
 export default function RulesDashboard() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [rules, setRules] = useState<any[]>([]);
+  const [rules, setRules] = useState<AutomationRule[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
 
   const [keywords, setKeywords] = useState("");
   const [publicReply, setPublicReply] = useState("");
   const [privateReply, setPrivateReply] = useState("");
-  const [posts, setPosts] = useState<any[]>([]);
+  const [posts, setPosts] = useState<MetaPost[]>([]);
   const [selectedPostId, setSelectedPostId] = useState("all");
   const [loadingPosts, setLoadingPosts] = useState(false);
 
   useEffect(() => {
     if (!auth) return;
-    const unsubscribe = onAuthStateChanged(auth, (currentUser: any) => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setLoading(false);
     });
@@ -74,7 +77,7 @@ export default function RulesDashboard() {
       where("uid", "==", user.uid)
     );
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const docs = snapshot.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
+      const docs = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as AutomationRule));
       setRules(docs.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
     });
     return () => unsubscribe();
@@ -135,14 +138,14 @@ export default function RulesDashboard() {
     }
   };
 
-  const filteredRules = rules.filter((r: any) => 
-    r.keywords.some((k: string) => k.includes(searchTerm.toLowerCase()))
+  const filteredRules = rules.filter((r) => 
+    r.keywords.some((k) => k.includes(searchTerm.toLowerCase()))
   );
 
   const itemVariants = {
     hidden: { y: 20, opacity: 0 },
     visible: { y: 0, opacity: 1, transition: { type: "spring", stiffness: 300, damping: 24 } }
-  };
+  } as const;
 
   if (loading) return (
     <div className="flex h-[50vh] flex-col items-center justify-center gap-6">
@@ -302,7 +305,7 @@ export default function RulesDashboard() {
                                </td>
                             </motion.tr>
                           ) : (
-                            filteredRules.map((rule: any, idx: number) => (
+                            filteredRules.map((rule, idx) => (
                               <motion.tr 
                                 key={rule.id}
                                 layout

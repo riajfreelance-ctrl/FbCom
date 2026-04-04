@@ -5,25 +5,15 @@ import {
   Search, 
   Bell, 
   User, 
-  ChevronDown, 
-  Zap, 
   Activity, 
-  Globe,
-  Settings,
-  ShieldCheck,
-  Cpu,
-  Fingerprint
+  Cpu
 } from "lucide-react";
-import { auth, db } from "@/lib/firebase/config";
-import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { FIRESTORE_SCHEMA } from "@/lib/firebase/schema";
-import { motion, AnimatePresence } from "framer-motion";
+import { auth } from "@/lib/firebase/config";
+import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { cn } from "@/lib/utils";
 
 export const Header = () => {
-  const [user, setUser] = useState<any>(null);
-  const [scrolled, setScrolled] = useState(false);
+  const [user, setUser] = useState<FirebaseUser | null>(null);
 
   useEffect(() => {
     if (!auth) return;
@@ -31,7 +21,7 @@ export const Header = () => {
       setUser(currentUser);
     });
     
-    const handleScroll = () => setScrolled(window.scrollY > 20);
+    const handleScroll = () => {};
     window.addEventListener("scroll", handleScroll);
     return () => {
       unsubscribe();

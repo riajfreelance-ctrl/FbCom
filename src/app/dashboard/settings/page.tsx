@@ -2,30 +2,19 @@
 
 import React, { useState, useEffect } from "react";
 import { 
-  Plus, 
   Settings, 
   Key, 
   ShieldCheck, 
   Trash2, 
   ExternalLink,
-  ChevronRight,
   Database,
-  Cloud,
   Layers,
-  Lock,
-  Cpu,
-  Fingerprint,
-  Activity,
-  Bot,
-  Zap,
-  RefreshCcw,
-  Terminal,
-  Grid,
+  Globe,
+  HelpCircle,
   Link2,
   Unlink,
-  MessageSquare,
-  Globe,
-  HelpCircle
+  Bot,
+  Cpu
 } from "lucide-react";
 import { ConnectivityGuide } from "@/components/dashboard/ConnectivityGuide";
 import { auth, db } from "@/lib/firebase/config";
@@ -34,21 +23,28 @@ import {
   addDoc, 
   query, 
   where, 
-  getDocs, 
   deleteDoc, 
   doc, 
   onSnapshot 
 } from "firebase/firestore";
 import { FIRESTORE_SCHEMA } from "@/lib/firebase/schema";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, User } from "firebase/auth";
 import { motion, AnimatePresence } from "framer-motion";
 import { InteractiveButton } from "@/components/InteractiveButton";
-import { cn } from "@/lib/utils";
+
+interface PageConnection {
+  id: string;
+  uid: string;
+  page_id: string;
+  access_token: string;
+  status: string;
+  label: string;
+}
 
 export default function SettingsDashboard() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [connections, setConnections] = useState<any[]>([]);
+  const [connections, setConnections] = useState<PageConnection[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pageId, setPageId] = useState("");
   const [accessToken, setAccessToken] = useState("");
@@ -56,7 +52,7 @@ export default function SettingsDashboard() {
 
   useEffect(() => {
     if (!auth) return;
-    const unsubscribe = onAuthStateChanged(auth, (currentUser: any) => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setLoading(false);
     });
@@ -70,7 +66,7 @@ export default function SettingsDashboard() {
       where("uid", "==", user.uid)
     );
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const docs = snapshot.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
+      const docs = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as PageConnection));
       setConnections(docs);
     });
     return () => unsubscribe();
