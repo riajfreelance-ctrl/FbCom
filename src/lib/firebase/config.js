@@ -12,20 +12,22 @@ const firebaseConfig = {
 };
 
 // Defensive Initialization
-let app;
-if (!firebaseConfig.apiKey) {
-    if (typeof window !== "undefined") {
-        console.error("VortexLite Error: Firebase API Key is missing. Check your .env.local file.");
-    }
-}
+let app = null;
 
-try {
+if (firebaseConfig.apiKey) {
+  try {
     app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
-} catch (error) {
+  } catch (error) {
     console.error("VortexLite: Critical Firebase Init Error:", error);
+  }
+} else {
+  if (typeof window !== "undefined") {
+    console.error("VortexLite Error: Firebase API Key is missing. Check your .env.local file.");
+  }
 }
 
 const auth = app ? getAuth(app) : null;
 const db = app ? getFirestore(app) : null;
 
 export { auth, db };
+
