@@ -3,70 +3,41 @@
 @tailwind utilities;
 
 :root {
-  --background: 220 33% 98%;
-  --foreground: 224 71% 4%;
+  --background: 260 30% 98%;
+  --foreground: 280 50% 15%;
   
   --card: 0 0% 100%;
-  --card-foreground: 224 71% 4%;
+  --card-foreground: 280 50% 20%;
   
   --popover: 0 0% 100%;
-  --popover-foreground: 224 71% 4%;
+  --popover-foreground: 280 50% 20%;
   
-  --primary: 263.4 70% 50.4%;
-  --primary-foreground: 210 20% 98%;
+  --primary: 282 52% 25%; /* Deep Plum #4B205D */
+  --primary-foreground: 0 0% 100%;
   
-  --secondary: 220 14.3% 95.9%;
-  --secondary-foreground: 220.9 39.3% 11%;
+  --secondary: 260 40% 96.1%;
+  --secondary-foreground: 280 50% 20%;
   
-  --muted: 220 14.3% 95.9%;
-  --muted-foreground: 220 8.9% 46.1%;
+  --muted: 260 40% 96.1%;
+  --muted-foreground: 260 10% 60%;
   
-  --accent: 262.1 83.3% 57.8%;
-  --accent-foreground: 210 20% 98%;
+  --accent: 282 52% 25%;
+  --accent-foreground: 0 0% 100%;
   
   --destructive: 0 84.2% 60.2%;
   --destructive-foreground: 210 20% 98%;
 
-  --border: 220 13% 91%;
-  --input: 220 13% 91%;
-  --ring: 262.1 83.3% 57.8%;
+  --border: 260 20% 92%;
+  --input: 260 20% 92%;
+  --ring: 282 52% 35%;
   
-  --radius: 0.75rem;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: 224 71% 2%;
-    --foreground: 213 31% 91%;
-    
-    --card: 224 71% 4%;
-    --card-foreground: 213 31% 91%;
-    
-    --popover: 224 71% 4%;
-    --popover-foreground: 213 31% 91%;
-    
-    --primary: 263.4 70% 50.4%;
-    --primary-foreground: 210 20% 98%;
-    
-    --secondary: 215 27.9% 16.9%;
-    --secondary-foreground: 210 20% 98%;
-    
-    --muted: 215 27.9% 16.9%;
-    --muted-foreground: 217.9 10.6% 64.9%;
-    
-    --accent: 263.4 70% 50.4%;
-    --accent-foreground: 210 20% 98%;
-    
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 20% 98%;
-    
-    --border: 215 27.9% 16.9%;
-    --input: 215 27.9% 16.9%;
-    --ring: 263.4 70% 50.4%;
-  }
+  --radius: 2.5rem; /* High radius as per image */
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
   * {
     @apply border-[hsl(var(--border))];
   }
@@ -77,18 +48,60 @@
 }
 
 @layer utilities {
-  .glass {
-    @apply bg-white/10 backdrop-blur-lg border border-white/20;
+  .minimal-glass {
+    @apply bg-white/80 backdrop-blur-xl border border-white/40 shadow-sm;
   }
-  .glass-dark {
-    @apply bg-black/40 backdrop-blur-md border border-white/10;
+  
+  .minimal-card {
+    @apply bg-white rounded-[2.5rem] border border-slate-100/50 shadow-[0_15px_40px_-15px_rgba(0,0,0,0.05)] transition-all duration-500 hover:shadow-[0_25px_60px_-20px_rgba(75,32,93,0.1)] hover:-translate-y-1;
   }
-  .gradient-text {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-violet-500 via-fuchsia-500 to-rose-500;
+
+  .nexus-glass {
+    @apply bg-[#4b205d]/85 backdrop-blur-3xl border-r border-white/10;
+    box-shadow: 10px 0 50px -10px rgba(0, 0, 0, 0.3);
   }
-  .card-premium {
-    @apply relative overflow-hidden rounded-2xl border transition-all duration-300 hover:shadow-2xl hover:shadow-violet-500/10 hover:-translate-y-1;
+
+  .glow-pulse {
+    animation: glow-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   }
+
+  @keyframes glow-pulse {
+    0%, 100% { opacity: 1; filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.4)); }
+    50% { opacity: 0.8; filter: drop-shadow(0 0 15px rgba(255, 255, 255, 0.7)); }
+  }
+
+  .sculpted-sidebar {
+    @apply text-white h-[calc(100vh-48px)] fixed top-6 left-6 z-50 rounded-[3rem] nexus-glass border border-white/5;
+    width: 80px;
+  }
+
+  .sculpted-tab-active {
+    @apply bg-white text-[#4b205d] relative;
+    border-radius: 2rem;
+    width: calc(100% - 24px);
+  }
+
+  .sculpted-tab-active::before,
+  .sculpted-tab-active::after {
+    display: none;
+  }
+
+  .lavender-sky {
+    background-color: #fbfaff;
+    background-image: 
+      radial-gradient(at 0% 0%, #E2D1F9 0px, transparent 40%),
+      radial-gradient(at 100% 0%, #DCD6F7 0px, transparent 40%),
+      radial-gradient(at 50% 50%, #f7f3ff 0px, transparent 100%);
+  }
+
+  .premium-serif {
+    font-family: var(--font-serif);
+  }
+}
+
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
 }
 
 @keyframes float {

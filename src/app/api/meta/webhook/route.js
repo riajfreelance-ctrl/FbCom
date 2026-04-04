@@ -10,7 +10,6 @@ export const dynamic = 'force-dynamic';
  * Handles GET (Verification) and POST (Event Reception)
  */
 
-// Step 1.1: Verification (GET)
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const mode = searchParams.get('hub.mode');
@@ -26,201 +25,189 @@ export async function GET(request) {
   return new Response('Forbidden', { status: 403 });
 }
 
-// Step 1.2: POST (Instant ACK & Background Processing)
 export async function POST(request) {
   try {
     const rawBody = await request.text();
     const signature = request.headers.get('x-hub-signature-256');
     const appSecret = process.env.META_APP_SECRET;
 
-    // Optional Security Layer 0 (Bypass if secret is not set, but log it)
     if (appSecret) {
       const isValid = verifyMetaSignature(rawBody, signature, appSecret);
-      if (!isValid) {
-        console.error('[WEBHOOK LAYER 0] Signature Verification FAILED.');
-        return new Response('Unauthorized', { status: 401 });
-      }
-      console.log('[WEBHOOK LAYER 0] Signature Verified.');
-    } else {
-      console.warn('[WEBHOOK LAYER 0] Warning: META_APP_SECRET is not set. Skipping signature verification.');
+      if (!isValid) return new Response('Unauthorized', { status: 401 });
     }
 
     const payload = JSON.parse(rawBody);
-    console.log('[WEBHOOK LAYER 1] Received Webhook payload structure validated.');
+    console.log('[WEBHOOK LAYER 1] Received Webhook Payload.');
 
-    // Instant ACK: Meta needs a 200 OK fast!
+    // Instant ACK for Meta
     const response = NextResponse.json({ status: 'ACKNOWLEDGED' });
 
-    // Step 1.2: Background Pass (Fire and Forget)
-    // We do NOT await this to prevent Vercel 10s timeouts
     processWebhookBackgroundTask(payload).catch((err) => {
       console.error('[WEBHOOK LAYER 1] Background Processing Error:', err);
     });
 
     return response;
   } catch (error) {
-    console.error('[WEBHOOK LAYER 1] Critical Error in POST:', error);
+    console.error('[WEBHOOK LAYER 1] Critical Error POST:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
 
 /**
- * Background processor for Layer 1 logic
+ * Enhanced Background Processor (Supporting Feed & Messaging)
  */
 async function processWebhookBackgroundTask(payload) {
   try {
-    // Validate Structure
-    if (!payload.entry?.[0]?.changes?.[0]) {
-      console.log('[WEBHOOK LAYER 1] Trash Filter: Invalid payload structure');
-      return;
-    }
+    if (!payload.entry?.[0]) return;
 
-    const change = payload.entry[0].changes[0];
-    const value = change.value;
-    const pageId = payload.entry[0].id;
-
-    // Step 1.3: Trash Filter
-    // We only care about feed (comments) and must have a message
-    if (change.field !== 'feed' || value.item !== 'comment' || value.verb !== 'add') {
-      console.log('[WEBHOOK LAYER 1] Trash Filter: Ignoring non-comment or non-add event');
-      return;
-    }
-
-    if (!value.message) {
-      console.log('[WEBHOOK LAYER 1] Trash Filter: Message is undefined (Sticker/GIF/Reaction)');
-      return;
-    }
-
-    const commentId = value.comment_id;
-    console.log(`[WEBHOOK LAYER 1] Processing Comment: ${commentId} from Page: ${pageId}`);
-
-    // Step 1.4: Idempotency Lock
-    const lockRef = db.collection(FIRESTORE_SCHEMA.PROCESSED_WEBHOOKS).doc(commentId);
-    const lockDoc = await lockRef.get();
-
-    if (lockDoc.exists) {
-      console.warn(`[WEBHOOK LAYER 1] Idempotency Lock ACTIVE: Comment ${commentId} already processed. Aborting.`);
-      return;
-    }
-
-    // Immediately lock it
-    await lockRef.set({
-      processed_at: new Date(),
-      page_id: pageId,
-      sender_id: value.from.id,
-      post_id: value.post_id
-    });
-    console.log(`[WEBHOOK LAYER 1] Idempotency Lock SECURED: Comment ${commentId}`);
-
-    // Step 1.5: Tenant Routing (Resolve Owner UID)
-    const userSnapshot = await db.collection(FIRESTORE_SCHEMA.USERS)
-      .where('meta_page_id', '==', pageId)
-      .limit(1)
-      .get();
-
-    if (userSnapshot.empty) {
-      console.log(`[WEBHOOK LAYER 1] Tenant Routing: No user found for page ${pageId}`);
-      return;
-    }
-    const ownerUid = userSnapshot.docs[0].id;
-
-    // Fetch Shadow Learning Data (AI-Free Memory)
-    // Query strategy: Fetch all rules for this user. We'll filter in-memory for post-specific vs global.
-    const learnedRef = db.collection(FIRESTORE_SCHEMA.LEARNED_DATA);
-    const memorySnapshot = await learnedRef
-      .where('uid', '==', ownerUid)
-      .get();
-
-    if (memorySnapshot.empty) {
-      console.log(`[WEBHOOK LAYER 1] Memory Gate: No learned data found for user ${ownerUid}`);
-      return;
-    }
-
-    const allMemories = memorySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    
-    // Separate post-specific and global rules
-    const postSpecificRules = allMemories.filter(m => m.post_id === value.post_id);
-    const globalRules = allMemories.filter(m => !m.post_id);
-
-    const rulesToSearch = postSpecificRules.length > 0 ? postSpecificRules : globalRules;
-    console.log(`[WEBHOOK LAYER 1] Memory Gate: Searching ${rulesToSearch.length} ${postSpecificRules.length > 0 ? 'POST-SPECIFIC' : 'GLOBAL'} rules.`);
+    const entry = payload.entry[0];
+    const pageId = entry.id;
 
     // --- INTEGRATION: ENGINE LAYER 2/3 ---
-    const { validatePayload, checkTokenValidity, generateReply, executeMetaReplies, logShadowAudit } = await import('@/lib/services/messageProcessor');
+    const { 
+      validatePayload, 
+      checkTokenValidity, 
+      generateReply, 
+      executeMetaReplies, 
+      executeMetaDirectMessages, 
+      logShadowAudit 
+    } = await import('@/lib/services/messageProcessor');
 
-    // Audit Metadata Template
-    const baseAudit = {
-      uid: ownerUid,
-      page_id: pageId,
-      original_comment: value.message,
-      sender_id: value.from?.id,
-    };
+    // 1. Check for MESSAGING (DMs)
+    if (entry.messaging?.[0]) {
+      const messageEvent = entry.messaging[0];
+      const senderId = messageEvent.sender?.id;
+      const messageText = messageEvent.message?.text;
 
-    // Step 2.1: Mirror & Troll Guard
-    const validation = validatePayload(value, pageId);
-    if (!validation.valid) {
-      console.warn(`[ENGINE LAYER 2/3] Validation Failed: ${validation.reason}`);
-      await logShadowAudit(commentId, { ...baseAudit, status: 'SKIPPED_TROLL_GUARD', reason: validation.reason });
-      return;
-    }
+      if (!messageText || senderId === pageId) return;
 
-    // Step 2.2: Time Window Enforcer (Token Check)
-    const accessToken = await checkTokenValidity(pageId);
-    if (!accessToken) {
-      console.error('[ENGINE LAYER 2/3] Invalid or Expired Token. Aborting Execution.');
-      await logShadowAudit(commentId, { ...baseAudit, status: 'FAILED_API_ERROR', error_details: 'Expired Token' });
-      return;
-    }
+      console.log(`[WEBHOOK LAYER 1] Processing DM from ${senderId} to Page ${pageId}`);
 
-    // Rule Matching & Execution (Shadow Learning Logic)
-    const userMessage = value.message.toLowerCase();
-    let bestMatch = null;
-    let maxConfidence = 0;
-    
-    for (const memory of rulesToSearch) {
-      const keywords = memory.keywords || [];
+      // Idempotency Lock (Messaging)
+      const messageId = messageEvent.message.mid;
+      const lockRef = db.collection(FIRESTORE_SCHEMA.PROCESSED_WEBHOOKS).doc(messageId);
+      const lockDoc = await lockRef.get();
+      if (lockDoc.exists) return;
+      await lockRef.set({ processed_at: new Date(), type: 'messaging' });
+
+      // Tenant Routing
+      const ownerUid = await resolveOwnerUid(pageId);
+      if (!ownerUid) return;
+
+      // Rule Engine (Indigo Logic)
+      const match = await matchRules(ownerUid, messageText);
       
-      // Math-Based Shadow Learning: Confidence = (Matched / Total Memory Keywords)
-      const matchedKeywords = keywords.filter(word => userMessage.includes(word.toLowerCase()));
-      const confidence = keywords.length > 0 ? (matchedKeywords.length / keywords.length) : 0;
+      if (match) {
+        const accessToken = await checkTokenValidity(pageId);
+        if (!accessToken) return;
 
-      if (matchedKeywords.length > 0 && confidence > maxConfidence) {
-        maxConfidence = confidence;
-        bestMatch = {
-          id: memory.id,
-          memory,
-          matchedKeywords
-        };
+        const replyText = generateReply(null, { public_replies: [match.memory.private_reply || match.memory.public_reply] });
+
+        await executeMetaDirectMessages(
+          pageId,
+          senderId,
+          accessToken,
+          replyText,
+          { uid: ownerUid, original_message: messageText, matched_keywords: match.matchedKeywords }
+        );
+      }
+      return;
+    }
+
+    // 2. Check for FEED (Comments)
+    if (entry.changes?.[0]) {
+      const change = entry.changes[0];
+      const value = change.value;
+
+      if (change.field !== 'feed' || value.item !== 'comment' || value.verb !== 'add') return;
+      if (!value.message || value.from?.id === pageId) return;
+
+      const commentId = value.comment_id;
+      console.log(`[WEBHOOK LAYER 1] Processing Comment: ${commentId}`);
+
+      // Idempotency Lock
+      const lockRef = db.collection(FIRESTORE_SCHEMA.PROCESSED_WEBHOOKS).doc(commentId);
+      const lockDoc = await lockRef.get();
+      if (lockDoc.exists) return;
+      await lockRef.set({ processed_at: new Date(), type: 'feed' });
+
+      // Tenant Routing
+      const ownerUid = await resolveOwnerUid(pageId);
+      if (!ownerUid) return;
+
+      const accessToken = await checkTokenValidity(pageId);
+      if (!accessToken) return;
+
+      const match = await matchRules(ownerUid, value.message, value.post_id);
+      
+      if (match) {
+        const publicReply = generateReply(value.from?.name, { public_replies: [match.memory.public_reply] });
+        const privateReply = match.memory.private_reply;
+
+        await executeMetaReplies(
+          pageId,
+          commentId,
+          value.from?.id,
+          accessToken,
+          publicReply,
+          privateReply,
+          { uid: ownerUid, original_comment: value.message, matched_keywords: match.matchedKeywords }
+        );
+      } else {
+        await logShadowAudit(commentId, { uid: ownerUid, page_id: pageId, original_comment: value.message, status: 'SKIPPED_LOW_SCORE' });
       }
     }
 
-    // Threshold Gate (Optional, currently 0% as it's binary include)
-    if (bestMatch && maxConfidence > 0) {
-      console.log(`[ENGINE LAYER 2/3] Shadow Match Found: ${bestMatch.id} with ${Math.round(maxConfidence * 100)}% confidence`);
-
-      const publicReply = generateReply(value.from?.name || 'Customer', { public_replies: [bestMatch.memory.public_reply] });
-      const privateReply = bestMatch.memory.private_reply || 'Check your inbox for details!';
-
-      await executeMetaReplies(
-        pageId,
-        commentId,
-        value.from?.id,
-        accessToken,
-        publicReply,
-        privateReply,
-        {
-          uid: ownerUid,
-          original_comment: value.message,
-          matched_keywords: bestMatch.matchedKeywords,
-          confidence_score: Math.round(maxConfidence * 100)
-        }
-      );
-    } else {
-      console.log(`[ENGINE LAYER 2/3] Memory Gate: No match found for user ${ownerUid}`);
-      await logShadowAudit(commentId, { ...baseAudit, status: 'SKIPPED_LOW_SCORE', confidence_score: 0 });
-    }
-
   } catch (error) {
-    console.error('[WEBHOOK LAYER 1] Error in background task:', error);
+    console.error('[WEBHOOK LAYER 1] Critical Error Background Task:', error);
   }
+}
+
+/**
+ * Utility: Resolve Owner UID from Page ID
+ */
+async function resolveOwnerUid(pageId) {
+  const userSnapshot = await db.collection(FIRESTORE_SCHEMA.USERS)
+    .where('meta_page_id', '==', pageId)
+    .limit(1)
+    .get();
+
+  if (userSnapshot.empty) return null;
+  return userSnapshot.docs[0].id;
+}
+
+/**
+ * Utility: Match Rules via Shadow Learning Logic
+ */
+async function matchRules(uid, messageText, postId = null) {
+  const userMessage = messageText.toLowerCase();
+  const memoriesRef = db.collection(FIRESTORE_SCHEMA.LEARNED_DATA);
+  const snapshot = await memoriesRef.where('uid', '==', uid).get();
+
+  if (snapshot.empty) return null;
+
+  const allMemories = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  
+  // Post-specific vs Global rule prioritization
+  const candidates = postId 
+    ? allMemories.filter(m => m.post_id === postId) 
+    : [];
+  
+  const rules = candidates.length > 0 ? candidates : allMemories.filter(m => !m.post_id);
+
+  let bestMatch = null;
+  let maxConfidence = 0;
+
+  for (const memory of rules) {
+    const keywords = memory.keywords || [];
+    const matched = keywords.filter(w => userMessage.includes(w.toLowerCase()));
+    const confidence = keywords.length > 0 ? (matched.length / keywords.length) : 0;
+
+    if (matched.length > 0 && confidence > maxConfidence) {
+      maxConfidence = confidence;
+      bestMatch = { memory, matchedKeywords: matched };
+    }
+  }
+
+  return bestMatch;
 }

@@ -11,10 +11,11 @@ const badWords = ['scam', 'fake', 'hate', 'spam', 'fraud']; // Expandable list
 
 /**
  * Step 2.1: Mirror & Troll Guard + Sentiment Scanner
+ * Validates payload (comment or message)
  */
 export function validatePayload(value, pageId) {
-  const senderId = value.from?.id;
-  const message = value.message?.toLowerCase() || '';
+  const senderId = value.from?.id || value.sender?.id;
+  const message = (value.message?.text || value.message || '').toLowerCase();
 
   // Bot Loop Prevention
   if (senderId === pageId) {
@@ -33,7 +34,7 @@ export function validatePayload(value, pageId) {
 }
 
 /**
- * Step 2.2: Time Window Enforcer (Token Validity)
+ * Step 2.2: Token Validity Check
  */
 export async function checkTokenValidity(pageId) {
   try {
@@ -64,7 +65,7 @@ export async function checkTokenValidity(pageId) {
  * Step 3.1: Spintax Generator
  */
 export function generateReply(fullName, rule) {
-  const firstName = fullName.split(' ')[0] || 'there';
+  const firstName = fullName?.split(' ')[0] || 'there';
   const replies = rule.public_replies || [];
   
   if (replies.length === 0) return `Hi ${firstName}! Thanks for reaching out.`;
@@ -75,7 +76,7 @@ export function generateReply(fullName, rule) {
 }
 
 /**
- * Step 3.2: Meta Graph API Delivery
+ * Step 3.2: Meta Comment Execution (Public + Private)
  */
 export async function executeMetaReplies(pageId, commentId, senderId, accessToken, publicMessage, privateMessage, auditData = {}) {
   const historyRef = db.collection(FIRESTORE_SCHEMA.AUTOMATION_HISTORY).doc(commentId);
@@ -86,8 +87,6 @@ export async function executeMetaReplies(pageId, commentId, senderId, accessToke
 
   try {
     console.log(`[ENGINE LAYER 2/3] Preparing execution for comment ${commentId}...`);
-
-    // Intentional Delay (3-5 seconds) to mimic human behavior
     const delay = Math.floor(Math.random() * (2000) + 3000);
     await new Promise(resolve => setTimeout(resolve, delay));
     
@@ -134,9 +133,7 @@ export async function executeMetaReplies(pageId, commentId, senderId, accessToke
       publicSent = true;
     }
 
-    // Final Post-Execution Tasks
     if (publicSent || privateSent) {
-      // Update Metrics (Atomic Increment)
       await metricsRef.set({
         total_automated_replies: FieldValue.increment(1),
         last_automated_at: FieldValue.serverTimestamp(),
@@ -144,7 +141,6 @@ export async function executeMetaReplies(pageId, commentId, senderId, accessToke
       }, { merge: true });
     }
 
-    // Log to History
     await historyRef.set({
       uid: auditData.uid,
       page_id: pageId,
@@ -163,29 +159,68 @@ export async function executeMetaReplies(pageId, commentId, senderId, accessToke
 
   } catch (error) {
     console.error('[ENGINE LAYER 2/3] Critical Error in executeMetaReplies:', error);
-    await historyRef.set({
-      uid: auditData.uid,
-      page_id: pageId,
-      comment_id: commentId,
-      status: 'CRITICAL_ERROR',
-      error_details: error.message,
-      executed_at: FieldValue.serverTimestamp()
-    }, { merge: true });
+    await historyRef.set({ uid: auditData.uid, page_id: pageId, comment_id: commentId, status: 'CRITICAL_ERROR', error_details: error.message, executed_at: FieldValue.serverTimestamp() }, { merge: true });
   }
 }
 
 /**
- * Step 4: Audit logger for skipped/failed early events
+ * NEW: Direct Message (DM) Execution via Meta Send API
  */
-export async function logShadowAudit(commentId, auditData) {
+export async function executeMetaDirectMessages(pageId, senderId, accessToken, messageText, auditData = {}) {
+  const historyId = `dm_${Date.now()}_${senderId}`;
+  const historyRef = db.collection(FIRESTORE_SCHEMA.AUTOMATION_HISTORY).doc(historyId);
+  const metricsRef = db.collection(FIRESTORE_SCHEMA.CHAT_METRICS).doc(pageId);
+
   try {
-    const historyRef = db.collection(FIRESTORE_SCHEMA.AUTOMATION_HISTORY).doc(commentId);
+    console.log(`[ENGINE LAYER 2/3] Preparing Direct Message for sender ${senderId}...`);
+    const delay = Math.floor(Math.random() * (1000) + 2000); // 2-3 sec delay
+    await new Promise(resolve => setTimeout(resolve, delay));
+    
+    const API_VERSION = 'v20.0';
+    const API_URL = `https://graph.facebook.com/${API_VERSION}/me/messages?access_token=${accessToken}`;
+
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        recipient: { id: senderId },
+        message: { text: messageText }
+      })
+    });
+
+    const result = await response.json();
+    if (result.error) {
+      console.error('[ENGINE LAYER 2/3] Meta API Error (DM):', result.error);
+      await historyRef.set({ ...auditData, status: 'FAILURE', error_details: result.error, executed_at: FieldValue.serverTimestamp() });
+    } else {
+      await metricsRef.set({ total_dm_automated: FieldValue.increment(1), last_automated_at: FieldValue.serverTimestamp() }, { merge: true });
+      await historyRef.set({
+        ...auditData,
+        sender_id: senderId,
+        dm_message: messageText,
+        status: 'SUCCESS',
+        executed_at: FieldValue.serverTimestamp(),
+        message_id: result.message_id
+      });
+      console.log(`[ENGINE LAYER 2/3] DM Success: ${result.message_id}`);
+    }
+
+  } catch (error) {
+    console.error('[ENGINE LAYER 2/3] Critical Error in DM execute:', error);
+  }
+}
+
+/**
+ * Step 4: Audit logger
+ */
+export async function logShadowAudit(id, auditData) {
+  try {
+    const historyRef = db.collection(FIRESTORE_SCHEMA.AUTOMATION_HISTORY).doc(id);
     await historyRef.set({
       ...auditData,
-      comment_id: commentId,
+      id: id,
       executed_at: FieldValue.serverTimestamp(),
     }, { merge: true });
-    console.log(`[ENGINE LAYER 4] Shadow Audit Logged: ${auditData.status} for ${commentId}`);
   } catch (error) {
     console.error('[ENGINE LAYER 4] Error logging shadow audit:', error);
   }

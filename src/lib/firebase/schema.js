@@ -54,4 +54,5 @@ export const FIRESTORE_SCHEMA = {
   CHAT_METRICS: 'chat_metrics',
   AUTOMATION_HISTORY: 'automation_history',
   LEARNED_DATA: 'learned_data',
+  PAGE_CONNECTIONS: 'page_connections',
 };

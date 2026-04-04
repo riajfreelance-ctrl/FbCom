@@ -13,6 +13,14 @@ import { FIRESTORE_SCHEMA } from '@/lib/firebase/schema';
 export async function POST(request) {
   try {
     const { uid, pageId, accessToken } = await request.json();
+    
+    if (!db) {
+       console.error('[ONBOARDING LAYER 4] Firebase Admin SDK is NOT initialized. Check your FIREBASE_PRIVATE_KEY.');
+       return NextResponse.json({ 
+         status: 'ERROR', 
+         error: 'Server configuration incomplete: Firebase Admin SDK not initialized.' 
+       }, { status: 500 });
+    }
 
     if (!uid || !pageId || !accessToken) {
       return NextResponse.json({ error: 'Missing required onboarding parameters.' }, { status: 400 });
